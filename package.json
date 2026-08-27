@@ -1,0 +1,14 @@
+{
+  "name": "forever-workout",
+  "private": true,
+  "type": "module",
+  "description": "Dev tooling only. The app itself has no dependencies and no build step.",
+  "scripts": {
+    "icons": "node tools/make-icons.mjs",
+    "verify": "node tools/verify.mjs",
+    "serve": "cd .. && python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

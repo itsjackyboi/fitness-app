@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forever Workout</title>
+<!-- viewport-fit=cover + env(safe-area-inset-*) in the CSS is what keeps the
+     header clear of the notch and the tab bar clear of the home indicator. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15171B">
+<meta name="description" content="Training and nutrition log — offline-first, installable.">
+<!-- Relative paths throughout: this has to work from /fitness-app/ on GitHub
+     Pages, from a domain root, and from localhost, without edits. -->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" href="./icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Forever">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brandrow">
+      <h1 class="brand">Forever <em>Workout</em></h1>
+      <button class="gear" id="gearBtn" aria-label="Settings">&#9881;</button>
+    </div>
+    <div class="blockline" id="blockline">&mdash;</div>
+    <div class="blockbar"><i id="blockbar" style="width:0%"></i></div>
+    <div class="savebar" id="savebar">
+      <span class="sdot"></span>
+      <span class="smsg" id="savemsg">Checking storage&hellip;</span>
+      <button id="backupNow">Back up</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="view" id="v-today"></section>
+  <section class="view" id="v-log"></section>
+  <section class="view" id="v-trend"></section>
+  <section class="view" id="v-guide"></section>
+  <section class="view" id="v-plan"></section>
+  <section class="view" id="v-settings"></section>
+</main>
+
+<div class="timerbar" id="timerbar" hidden>
+  <div class="tnum" id="tnum">0:00</div>
+  <div class="tmeta">
+    <div class="tlab" id="tlab">Rest</div>
+    <div class="twake" id="twake" hidden>screen staying awake</div>
+  </div>
+  <div class="tbtns">
+    <button class="tbtn" id="tminus">&minus;30</button>
+    <button class="tbtn" id="tplus">+30</button>
+    <button class="tbtn skip" id="tskip">Skip</button>
+  </div>
+</div>
+
+<nav class="tabs">
+  <a href="#/today" data-tab="today">Today</a>
+  <a href="#/log"   data-tab="log">Log</a>
+  <a href="#/trend" data-tab="trend">Trend</a>
+  <a href="#/guide" data-tab="guide">Guide</a>
+  <a href="#/plan"  data-tab="plan">Plan</a>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
