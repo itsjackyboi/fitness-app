@@ -8,7 +8,7 @@
  * at https://user.github.io/fitness-app/ and at a domain root without edits.
  */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const BASE = new URL('./', self.location).pathname;
 const CACHE = 'forever-workout-' + VERSION;
 

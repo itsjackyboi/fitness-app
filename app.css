@@ -135,7 +135,7 @@ h2.sec::after{content:'';flex:1;height:1px;background:var(--hair)}
 .vital .hint{font-family:var(--mono);font-size:10px;color:var(--graphite);min-height:14px}
 
 /* ------------------------------------------------------------------ logger */
-.picker{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:14px}
+.picker{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:14px}
 .pick{background:var(--slab-2);border:1px solid var(--hair);border-radius:3px;padding:10px 2px 8px;text-align:center;
   font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text)}
 .pick.on{background:var(--chrome);color:var(--chrome-text);border-color:var(--chrome)}

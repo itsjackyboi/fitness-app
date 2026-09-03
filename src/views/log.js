@@ -1,11 +1,17 @@
 import * as state from '../state.js';
-import { SESSION_TYPES, SESSION_ORDER } from '../data/templates.js';
-import { EQNAME, TOGGLEABLE_EQ, GROUPS, repsPart, equipmentLabel, TIME_BASED } from '../data/exercises.js';
+import { SESSION_TYPES, ALL_SESSION_TYPES, SESSION_ORDER } from '../data/templates.js';
+import { EQNAME, TOGGLEABLE_EQ, GROUPS, repsPart, equipmentLabel, TIME_BASED, columnsFor, hasCustomColumns } from '../data/exercises.js';
 import { activeBlock, isDeloadWindow } from '../blocks.js';
 import { today, fmtShort, esc, num, toDisplayWeight, fromDisplayWeight, weightUnit } from '../format.js';
 
 /* Which kebab menus / swap pickers are open. Kept out of the store because it
  * is view state, not data — it should not survive a reload or reach a backup. */
+/* Sessions logged under the old upper/lower split are still reachable from
+ * Trend -> Open, so every label lookup has to tolerate a retired type. */
+function typeInfo(type) {
+  return ALL_SESSION_TYPES[type] || { n: type, full: String(type || 'Session'), sub: '' };
+}
+
 const openMenus = new Set();
 const openSwap = new Set();
 let restOfferFor = null;
@@ -63,28 +69,35 @@ function exerciseCard(id, pos, plan, ui) {
   const menu = openMenus.has(id), swap = openSwap.has(id);
   const gone = state.missingEquipment(id, date).map((t) => EQNAME[t]);
   const timeBased = TIME_BASED.has(id);
+  const cols = columnsFor(id, u);
+  const customCols = hasCustomColumns(id);
 
   const lastLine = last
     ? '<div class="exlast">Last <b>' + fmtShort(last.date) + '</b> — ' +
-      last.sets.filter((x) => x && num(x.reps) !== null).map((x) =>
-        (num(x.weight) ? esc(toDisplayWeight(x.weight, units)) : 'BW') + '×' + esc(x.reps) +
-        (x.rir != null ? ' @' + esc(x.rir) : '')).join('  ·  ') + '</div>'
+      last.sets.filter((x) => x && num(x.reps) !== null).map((x) => {
+        const w = customCols
+          ? (num(x.weight) !== null ? esc(x.weight) : '')
+          : (num(x.weight) ? esc(toDisplayWeight(x.weight, units)) : 'BW');
+        return (w === '' ? '' : w + '×') + esc(x.reps) + (x.rir != null ? ' @' + esc(x.rir) : '');
+      }).join('  ·  ') + '</div>'
     : '<div class="exlast">No history yet — this session sets your baseline.</div>';
 
   const rows = Array.from({ length: nsets }, (_, i) => {
     const cur = state.getSet(date, type, id, i) || { weight: null, reps: null, rir: null, done: false };
     const prev = last && last.sets[i] ? last.sets[i] : null;
     const dir = direction(cur, prev, units);
-    const wPlaceholder = prev && num(prev.weight) ? esc(toDisplayWeight(prev.weight, units)) : u;
+    const wPlaceholder = prev && num(prev.weight) !== null
+      ? esc(customCols ? prev.weight : toDisplayWeight(prev.weight, units))
+      : cols[0];
     const rPlaceholder = prev && prev.reps != null ? esc(prev.reps) : (lib.lo + '-' + lib.hi);
     return '<div class="setrow">' +
       '<button class="setno' + (cur.done ? ' done' : '') + '" data-done="' + esc(id) + '" data-i="' + i + '" aria-label="Mark set ' + (i + 1) + ' done">' + (i + 1) + '</button>' +
       '<input type="number" inputmode="decimal" step="0.5" data-x="' + esc(id) + '" data-i="' + i + '" data-f="weight" value="' +
         (cur.weight != null ? esc(toDisplayWeight(cur.weight, units)) : '') + '" placeholder="' + wPlaceholder + '" aria-label="Weight">' +
       '<input type="number" inputmode="numeric" data-x="' + esc(id) + '" data-i="' + i + '" data-f="reps" value="' +
-        (cur.reps != null ? esc(cur.reps) : '') + '" placeholder="' + rPlaceholder + '" aria-label="' + (timeBased ? 'Seconds' : 'Reps') + '">' +
+        (cur.reps != null ? esc(cur.reps) : '') + '" placeholder="' + rPlaceholder + '" aria-label="' + esc(cols[1]) + '">' +
       '<input type="number" inputmode="numeric" data-x="' + esc(id) + '" data-i="' + i + '" data-f="rir" value="' +
-        (cur.rir != null ? esc(cur.rir) : '') + '" placeholder="' + (prev && prev.rir != null ? esc(prev.rir) : '—') + '" aria-label="Reps in reserve">' +
+        (cur.rir != null ? esc(cur.rir) : '') + '" placeholder="' + (prev && prev.rir != null ? esc(prev.rir) : '—') + '" aria-label="' + esc(cols[2]) + '">' +
       '<div class="chip ' + dir + '">' + (ARROW[dir] || '') + '</div>' +
     '</div>';
   }).join('');
@@ -114,7 +127,7 @@ function exerciseCard(id, pos, plan, ui) {
     (gone.length ? '<div class="warn">' + esc(gone.join(' and ')) + ' marked unavailable today — tap &#8942; to swap this out.</div>' : '') +
     '<div class="excue">' + esc(lib.cue) + (timeBased ? ' <b>Log seconds in the reps column.</b>' : '') + '</div>' +
     lastLine +
-    '<div class="colhead"><span>Set</span><span>' + u + '</span><span>' + (timeBased ? 'Secs' : 'Reps') + '</span><span>RIR</span><span></span></div>' +
+    '<div class="colhead"><span>Set</span><span>' + esc(cols[0]) + '</span><span>' + esc(cols[1]) + '</span><span>' + esc(cols[2]) + '</span><span></span></div>' +
     rows + offer +
   '</div>';
 }
@@ -122,7 +135,7 @@ function exerciseCard(id, pos, plan, ui) {
 export default function render(el, ui) {
   if (!ui.sessionType) {
     const week = state.get.settings().week || {};
-    ui.sessionType = week[new Date(ui.date + 'T12:00:00').getDay()] || 'upperA';
+    ui.sessionType = week[new Date(ui.date + 'T12:00:00').getDay()] || SESSION_ORDER[0];
   }
   const date = ui.date, type = ui.sessionType;
   const plan = state.planFor(date, type);
@@ -133,7 +146,7 @@ export default function render(el, ui) {
     pickerHTML(ui) +
     '<div class="datebar"><input type="date" id="dateIn" value="' + esc(date) + '">' +
       '<button class="btn ghost" style="width:auto;padding:10px 12px" id="todayBtn">Today</button></div>' +
-    '<div class="subhead">' + esc(SESSION_TYPES[type] ? SESSION_TYPES[type].full + ' · ' + SESSION_TYPES[type].sub : type) +
+    '<div class="subhead">' + esc(typeInfo(type).full + (typeInfo(type).sub ? ' · ' + typeInfo(type).sub : '')) +
       (state.isModified(date, type) ? ' <span class="mod">· modified</span>' : '') + '</div>' +
     (deload ? '<div class="notebox warn"><b>Deload window.</b> Drop about a third of your sets and hold the weights. 3&ndash;4 reps in reserve.</div>' : '') +
     '<h2 class="sec">What&rsquo;s available today</h2>' + equipHTML(date) +
@@ -213,7 +226,9 @@ function wire(el, ui, date, type, plan) {
     if (set.done) {
       const rest = state.restFor(id);
       const name = state.exercise(id).n;
-      if (state.get.settings().autoStartTimer) { restOfferFor = null; ui.startRest(rest, name); }
+      /* Cardio entries carry rest 0 — nothing to count down between walks. */
+      if (rest <= 0) restOfferFor = null;
+      else if (state.get.settings().autoStartTimer) { restOfferFor = null; ui.startRest(rest, name); }
       else restOfferFor = id;
     } else restOfferFor = null;
     ui.refresh();
@@ -231,7 +246,8 @@ function wire(el, ui, date, type, plan) {
   el.querySelectorAll('.setrow input').forEach((inp) => {
     inp.oninput = () => {
       const id = inp.dataset.x, i = +inp.dataset.i, f = inp.dataset.f;
-      const value = f === 'weight' ? fromDisplayWeight(inp.value, units) : num(inp.value);
+      const raw = hasCustomColumns(id);
+      const value = (f === 'weight' && !raw) ? fromDisplayWeight(inp.value, units) : num(inp.value);
       const cur = state.setValue(date, type, id, i, f, inp.value === '' ? null : value);
       const session = state.findSession(date, type);
       const last = state.lastLoggedFor(id, session ? session.id : null);
@@ -251,20 +267,20 @@ function wire(el, ui, date, type, plan) {
   };
   el.querySelector('#resetBtn').onclick = async () => {
     if (!state.isModified(date, type)) { ui.toast('Already matches your template'); return; }
-    if (!confirm('Reset ' + SESSION_TYPES[type].full + ' on ' + fmtShort(date) + ' back to your saved template? Sets you already logged are kept.')) return;
+    if (!confirm('Reset ' + typeInfo(type).full + ' on ' + fmtShort(date) + ' back to your saved template? Sets you already logged are kept.')) return;
     await state.resetToTemplate(date, type);
     ui.toast('Back to your template');
   };
   el.querySelector('#defBtn').onclick = async () => {
     if (!plan.length) { ui.toast('Nothing to save'); return; }
-    if (!confirm('Make this the default lineup for every future ' + SESSION_TYPES[type].full + '?')) return;
+    if (!confirm('Make this the default lineup for every future ' + typeInfo(type).full + '?')) return;
     await state.promoteToTemplate(date, type);
-    ui.toast('Saved as your default ' + SESSION_TYPES[type].full);
+    ui.toast('Saved as your default ' + typeInfo(type).full);
   };
   el.querySelector('#clearBtn').onclick = async () => {
     const s = state.findSession(date, type);
     if (!s) { ui.toast('Nothing logged for this day'); return; }
-    if (!confirm('Clear all sets logged for ' + SESSION_TYPES[type].full + ' on ' + fmtShort(date) + '? Your exercise swaps are kept.')) return;
+    if (!confirm('Clear all sets logged for ' + typeInfo(type).full + ' on ' + fmtShort(date) + '? Your exercise swaps are kept.')) return;
     s.exercises.forEach((e) => { e.sets = []; });
     await state.saveSession(s);
     ui.toast('Day cleared');

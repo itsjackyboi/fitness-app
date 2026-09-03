@@ -1,5 +1,6 @@
 import * as state from '../state.js';
 import { GROUPS, EQNAME, equipmentLabel } from '../data/exercises.js';
+import { SESSION_ORDER } from '../data/templates.js';
 import { esc } from '../format.js';
 
 let query = '';
@@ -51,7 +52,7 @@ export default function render(el, ui) {
     const id = b.dataset.log;
     if (!ui.sessionType) {
       const week = state.get.settings().week || {};
-      ui.sessionType = week[new Date(ui.date + 'T12:00:00').getDay()] || 'upperA';
+      ui.sessionType = week[new Date(ui.date + 'T12:00:00').getDay()] || SESSION_ORDER[0];
     }
     await state.mutatePlan(ui.date, ui.sessionType, (ids) => { if (!ids.includes(id)) ids.push(id); return ids; });
     ui.toast(state.exercise(id).n + ' added to today');

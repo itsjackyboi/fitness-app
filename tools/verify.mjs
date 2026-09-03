@@ -173,7 +173,7 @@ const readFirstSet = (page) => page.evaluate(async () => {
     await page.click('nav.tabs a[data-tab="guide"]');
     await page.waitForSelector('.acc', { timeout: 5000 });
     const exCount = await page.evaluate(() => document.querySelectorAll('#v-guide .acc').length);
-    check('exercise library renders offline (49 exercises)', exCount === 49, 'rendered ' + exCount);
+    check('exercise library renders offline (all 53 exercises)', exCount === 53, 'rendered ' + exCount);
     await ctx.setOffline(false);
 
     /* ------------------------------------------------- write-failure honesty */
@@ -245,8 +245,198 @@ const readFirstSet = (page) => page.evaluate(async () => {
     check('legacy steps migrated', after.steps === 11200, String(after.steps));
     check('MERGE kept the data that was already there', after.keptOriginal === true);
 
+    /* ------------------------------------------------------------ split */
+    section('7. The new split');
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#v-today.on');
+    await page.click('nav.tabs a[data-tab="log"]');
+    await page.waitForSelector('.pick');
+    const picks = await page.evaluate(() => [...document.querySelectorAll('#v-log .pick')].map((b) => b.textContent.trim()));
+    check('picker shows the six new sessions', picks.join(',') === 'Chest,Back,Legs,Arms,Cardio,Extra', picks.join(','));
+    check('no upper/lower entries remain in the picker', !picks.some((p) => /Up |Lo /.test(p)), picks.join(','));
+
+    /* The Log screen keeps whichever session you picked when you change dates —
+     * deliberate, so back-filling a day does not silently switch you. The
+     * weekday mapping lives in the schedule, so check that where it lives. */
+    const schedule = await page.evaluate(() => {
+      document.getElementById('gearBtn').click();
+      return new Promise((r) => setTimeout(() => r(
+        [...document.querySelectorAll('#v-settings [data-day]')].map((s) => s.value)
+      ), 500));
+    });
+    check('Mon is Chest & Triceps', schedule[1] === 'chestTri', schedule.join(','));
+    check('Tue is Back & Biceps', schedule[2] === 'backBi', schedule.join(','));
+    check('Wed is Cardio', schedule[3] === 'cardio', schedule.join(','));
+    check('Thu is Legs', schedule[4] === 'legs', schedule.join(','));
+    check('Fri is Shoulders & Arms', schedule[5] === 'shouldersArms', schedule.join(','));
+    check('Sat is Extra', schedule[6] === 'extra', schedule.join(','));
+    check('Sun is Cardio', schedule[0] === 'cardio', schedule.join(','));
+
+    await page.click('nav.tabs a[data-tab="log"]');
+    await page.waitForSelector('.pick');
+    await page.click('.pick[data-sess="chestTri"]');
+    await page.waitForTimeout(350);
+    let firstEx = await page.evaluate(() => document.querySelector('#v-log .exname')?.textContent || '');
+    check('Chest & Triceps leads with DB Flat Press (new set is active)', firstEx === 'DB Flat Press', firstEx);
+
+    await page.click('.pick[data-sess="cardio"]');
+    await page.waitForTimeout(350);
+    firstEx = await page.evaluate(() => document.querySelector('#v-log .exname')?.textContent || '');
+    const cols = await page.evaluate(() =>
+      [...document.querySelectorAll('#v-log .colhead span')].slice(0, 4).map((s) => s.textContent.trim()));
+    check('Cardio day is the incline treadmill walk', firstEx === 'Incline Treadmill Walk', firstEx);
+    check('cardio columns read Incline / Mins / RPE', cols.slice(1).join('/') === 'Incline/Mins/RPE', cols.join('/'));
+
+    await page.fill('.setrow input[data-f="weight"] >> nth=0', '10');
+    await page.fill('.setrow input[data-f="reps"] >> nth=0', '35');
+    await page.click('.setno >> nth=0');
+    await page.waitForTimeout(700);
+    const timerShown = await page.evaluate(() => !document.getElementById('timerbar').hidden);
+    check('cardio does NOT start a rest timer', timerShown === false);
+
+    const cardioStored = await page.evaluate(async () => {
+      const db = await new Promise((res) => { const r = indexedDB.open('forever-workout'); r.onsuccess = () => res(r.result); });
+      return await new Promise((res) => {
+        const rq = db.transaction('sessions', 'readonly').objectStore('sessions').getAll();
+        rq.onsuccess = () => {
+          const s = rq.result.find((x) => x.type === 'cardio');
+          const ex = s && s.exercises.find((e) => e.exerciseId === 'treadwalk');
+          res(ex ? ex.sets[0] : null);
+        };
+      });
+    });
+    check('cardio incline stored raw, not unit-converted', cardioStored && cardioStored.weight === 10, JSON.stringify(cardioStored));
+    check('cardio minutes stored in the reps field', cardioStored && cardioStored.reps === 35, JSON.stringify(cardioStored));
+
+    /* Optional days: the muted style only applies to a day with nothing logged,
+     * so clear today first. */
+    await page.evaluate(async () => {
+      const db = await new Promise((res) => { const r = indexedDB.open('forever-workout'); r.onsuccess = () => res(r.result); });
+      const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+      await new Promise((res) => {
+        const t = db.transaction('sessions', 'readwrite');
+        const o = t.objectStore('sessions');
+        const rq = o.getAll();
+        rq.onsuccess = () => { rq.result.filter((s) => s.date === today).forEach((s) => o.delete(s.id)); };
+        t.oncomplete = res;
+      });
+    });
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#v-today.on .banner');
+    const bannerBefore = await page.evaluate(() => ({
+      cls: document.querySelector('#v-today .banner').className,
+      txt: document.querySelector('#v-today .banner .bt').textContent
+    }));
+    check('an unlogged required day reads as not logged yet',
+      /todo/.test(bannerBefore.cls) && /not logged/i.test(bannerBefore.txt), JSON.stringify(bannerBefore));
+
+    const todayDow = await page.evaluate(() => new Date().getDay());
+    await page.click('#gearBtn');
+    await page.waitForSelector('#v-settings.on [data-optional]', { timeout: 5000 });
+    await page.click('[data-optional="' + todayDow + '"]');
+    await page.waitForTimeout(400);
+    await page.click('nav.tabs a[data-tab="today"]');
+    await page.waitForSelector('#v-today.on .banner');
+    const bannerAfter = await page.evaluate(() => ({
+      cls: document.querySelector('#v-today .banner').className,
+      txt: document.querySelector('#v-today .banner .bt').textContent
+    }));
+    check('marking a day optional stops it reading as missed',
+      /rest/.test(bannerAfter.cls) && /optional/i.test(bannerAfter.txt), JSON.stringify(bannerAfter));
+
+    await page.click('#gearBtn');
+    await page.waitForSelector('#v-settings.on [data-optional]');
+    await page.click('[data-optional="' + todayDow + '"]');
+    await page.waitForTimeout(300);
+
+    /* ------------------------------------------------------- migration */
+    section('8. Migrating an install that is still on upper/lower');
+    await page.evaluate(async () => {
+      const db = await new Promise((res) => { const r = indexedDB.open('forever-workout'); r.onsuccess = () => res(r.result); });
+      const tx = (store, mode, fn) => new Promise((res, rej) => {
+        const t = db.transaction(store, mode); fn(t.objectStore(store));
+        t.oncomplete = res; t.onerror = () => rej(t.error);
+      });
+      /* Rewind this install to look like one seeded before the split changed. */
+      await tx('templateSets', 'readwrite', (o) => {
+        o.delete('split-v2');
+        o.put({ id: 'default', name: 'Upper / Lower', active: true, updatedAt: 1,
+                sessions: { upperA: ['pullup', 'dbflat', 'cablerow'], lowerA: ['bss', 'goblet'],
+                            upperB: ['pulldown', 'dbincline'], lowerB: ['rdl', 'lunge'], extra: ['pullup'] } });
+      });
+      await tx('settings', 'readwrite', (o) => {
+        o.put({ key: 'week', value: { 0: null, 1: 'upperA', 2: 'lowerA', 3: null, 4: 'upperB', 5: 'lowerB', 6: 'extra' } });
+        o.delete('optionalDays');
+      });
+      await tx('sessions', 'readwrite', (o) => {
+        o.put({ id: 'legacy_session_1', date: '2026-09-01', type: 'upperA', label: 'Upper A', modified: false,
+                updatedAt: 1, exercises: [{ exerciseId: 'dbflat', name: 'DB Flat Press', targetSets: 4,
+                sets: [{ weight: 100, reps: 8, rir: 2, done: true, ts: 1 }] }] });
+      });
+      await tx('meta', 'readwrite', (o) => o.delete('splitVersion'));
+    });
+
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#v-today.on', { timeout: 10000 });
+
+    const migrated = await page.evaluate(async () => {
+      const db = await new Promise((res) => { const r = indexedDB.open('forever-workout'); r.onsuccess = () => res(r.result); });
+      const all = (store) => new Promise((res) => {
+        const rq = db.transaction(store, 'readonly').objectStore(store).getAll();
+        rq.onsuccess = () => res(rq.result);
+      });
+      const [sets, settings, sessions] = await Promise.all([all('templateSets'), all('settings'), all('sessions')]);
+      const week = (settings.find((r) => r.key === 'week') || {}).value || {};
+      return {
+        ids: sets.map((t) => t.id).sort(),
+        active: (sets.find((t) => t.active) || {}).id,
+        oldKept: sets.some((t) => t.id === 'default'),
+        week,
+        legacySession: !!sessions.find((s) => s.id === 'legacy_session_1'),
+        optionalDays: (settings.find((r) => r.key === 'optionalDays') || {}).value
+      };
+    });
+    check('new template set created', migrated.ids.includes('split-v2'), migrated.ids.join(','));
+    check('new set is the active one', migrated.active === 'split-v2', String(migrated.active));
+    check('OLD Upper / Lower set is kept, not deleted', migrated.oldKept === true);
+    check('stored week remapped Mon upperA -> chestTri', migrated.week['1'] === 'chestTri', JSON.stringify(migrated.week));
+    check('stored week remapped Thu upperB -> backBi', migrated.week['4'] === 'backBi', JSON.stringify(migrated.week));
+    check('stored week remapped Tue lowerA -> legs', migrated.week['2'] === 'legs', JSON.stringify(migrated.week));
+    check('rest days preserved through the remap', migrated.week['3'] === null, JSON.stringify(migrated.week));
+    check('optionalDays seeded', !!migrated.optionalDays && migrated.optionalDays['0'] === true, JSON.stringify(migrated.optionalDays));
+    check('the already-logged upper/lower session survived', migrated.legacySession === true);
+
+    /* An old session must still open, name itself, and not blow up. */
+    await page.click('nav.tabs a[data-tab="trend"]');
+    await page.waitForSelector('#v-trend.on table.hist', { timeout: 5000 });
+    /* Pick the session-log table specifically — the lift-progression table sits
+     * above it and also matches table.hist. */
+    const histText = await page.evaluate(() => {
+      const t = [...document.querySelectorAll('#v-trend table.hist')]
+        .find((tb) => /Session/.test(tb.querySelector('thead')?.textContent || ''));
+      return t ? t.tBodies[0].textContent : '(session log table not found)';
+    });
+    check('old session still listed under its real name', /Upper A/.test(histText), histText.slice(0, 140));
+
+    const errsBefore = errors.length;
+    await page.evaluate(() => {
+      const btn = [...document.querySelectorAll('#v-trend [data-open]')].find((b) => b.dataset.open.includes('upperA'));
+      if (btn) btn.click();
+    });
+    await page.waitForTimeout(500);
+    page.once('dialog', (d) => d.dismiss());
+    await page.evaluate(() => { const b = document.querySelector('#resetBtn'); if (b) b.click(); });
+    await page.waitForTimeout(400);
+    check('opening a retired session type and tapping Reset does not throw',
+      errors.length === errsBefore, errors.slice(errsBefore).join(' | '));
+    /* switcher can put the old split back */
+    await page.click('#gearBtn');
+    await page.waitForSelector('#v-settings.on [data-useset]', { timeout: 5000 });
+    const switcherCount = await page.evaluate(() => document.querySelectorAll('#v-settings [data-useset]').length);
+    check('template switcher offers the old split as a rollback', switcherCount >= 1, String(switcherCount));
+
     /* --------------------------------------------------------- calendar */
-    section('7. Blocks and live targets');
+    section('9. Blocks and live targets');
     await page.click('nav.tabs a[data-tab="plan"]');
     await page.waitForSelector('.blockcard, #addBlock', { timeout: 5000 });
     const blocks = await page.evaluate(() => document.querySelectorAll('#v-plan .blockcard').length);
@@ -282,14 +472,14 @@ const readFirstSet = (page) => page.evaluate(async () => {
       targets.before !== targets.after && targets.after !== null, JSON.stringify(targets));
 
     /* ------------------------------------------------------------- paths */
-    section('8. No root-absolute asset paths');
+    section('10. No root-absolute asset paths');
     const absolute = await page.evaluate(() =>
       [...document.querySelectorAll('link[href],script[src],img[src]')]
         .map((e) => e.getAttribute('href') || e.getAttribute('src'))
         .filter((v) => v && v.startsWith('/')));
     check('index.html has no leading-slash asset paths', absolute.length === 0, absolute.join(', '));
 
-    section('9. Screenshots');
+    section('11. Screenshots');
     for (const tab of ['today', 'log', 'trend', 'plan']) {
       await page.click('nav.tabs a[data-tab="' + tab + '"]');
       await page.waitForTimeout(400);

@@ -8,7 +8,7 @@
 
 import { num, iso, esc } from './format.js';
 import { STORE_NAMES } from './db.js';
-import { SESSION_TYPES } from './data/templates.js';
+import { ALL_SESSION_TYPES } from './data/templates.js';
 import { EXERCISES } from './data/exercises.js';
 
 export const FORMAT = 'forever-workout';
@@ -85,10 +85,10 @@ export function migrateLegacy(obj) {
     if (!L || typeof L !== 'object') continue;
     const [date, type] = key.includes('|') ? key.split('|') : [L.date, L.sess];
     if (!date) continue;
-    const kind = SESSION_TYPES[type] ? type : 'custom';
+    const kind = ALL_SESSION_TYPES[type] ? type : 'custom';
     const order = Array.isArray(L.plan) && L.plan.length
       ? L.plan.slice()
-      : (SESSION_TYPES[kind] ? SESSION_TYPES[kind].ex.slice() : []);
+      : (ALL_SESSION_TYPES[kind] ? ALL_SESSION_TYPES[kind].ex.slice() : []);
     /* Anything with logged sets but missing from the lineup still comes across. */
     const extra = Object.keys(L.sets || {}).filter((id) => !order.includes(id));
     const ids = order.concat(extra);
@@ -110,7 +110,7 @@ export function migrateLegacy(obj) {
       id: 'legacy_' + date + '_' + type,
       date,
       type: kind,
-      label: SESSION_TYPES[kind] ? SESSION_TYPES[kind].full : String(type || 'Session'),
+      label: ALL_SESSION_TYPES[kind] ? ALL_SESSION_TYPES[kind].full : String(type || 'Session'),
       modified: !!(Array.isArray(L.plan) && L.plan.length),
       startedAt: null,
       finishedAt: null,

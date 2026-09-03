@@ -5,13 +5,13 @@
  *   eq=equipment tags  cue=one-liner  how=steps  miss=common mistake
  */
 
-export const GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Hamstrings & Glutes', 'Calves', 'Core'];
+export const GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Hamstrings & Glutes', 'Calves', 'Core', 'Cardio'];
 
-export const EQNAME = { bench: 'Bench', cable: 'Cable', machine: 'Machines', bar: 'Pull-up bar', db: 'Dumbbells', band: 'Bands', none: 'Bodyweight' };
+export const EQNAME = { bench: 'Bench', cable: 'Cable', machine: 'Machines', bar: 'Pull-up bar', treadmill: 'Treadmill', db: 'Dumbbells', band: 'Bands', none: 'Bodyweight' };
 
 /* Only these four were ever togglable day to day — dumbbells, bands and your own
  * bodyweight are always available, so they are not offered as "taken". */
-export const TOGGLEABLE_EQ = ['bench', 'cable', 'machine', 'bar'];
+export const TOGGLEABLE_EQ = ['bench', 'cable', 'machine', 'bar', 'treadmill'];
 
 export const EXERCISES = {
 dbflat:{n:'DB Flat Press',t:'4 × 6–10',s:4,lo:6,hi:10,g:'Chest',eq:['bench','db'],cue:'Kick the dumbbells up from your thighs. Pause 1 second on the chest.',how:['Sit on the flat bench with a dumbbell on each thigh, then kick them back as you lie down.','Feet planted, shoulder blades pinned back and down into the bench, slight arch in the low back.','Lower the bells to nipple level with elbows about 45° from your torso — not flared to 90°.','Pause a beat at the bottom, then press up and slightly together without clanging them.'],miss:'Letting the elbows flare straight out to the sides. That grinds the shoulder joint and takes tension off the chest.'},
@@ -70,17 +70,47 @@ hlr:{n:'Hanging Leg Raise',t:'3 × 10–15',s:3,lo:10,hi:15,g:'Core',eq:['bar'],
 cablecrunch:{n:'Cable Crunch',t:'3 × 10–15',s:3,lo:10,hi:15,g:'Core',eq:['cable'],cue:'Round the spine — this is flexion, not a hip hinge.',how:['Set a rope high, kneel facing the machine, hold the rope beside your ears.','Set your hips back and keep them locked in place for the whole set.','Crunch by rounding your upper back and driving your elbows toward your thighs.','Return slowly until you feel a stretch through the abs, hips still fixed.'],miss:'Hinging at the hips instead of curling the spine. If your torso stays straight and just tips forward, your abs are not doing it.'},
 abwheel:{n:'Ab Wheel Rollout',t:'3 × 8–15',s:3,lo:8,hi:15,g:'Core',eq:['none'],cue:'From the knees. Ribs down, never let the low back arch.',how:['Kneel with the wheel under your shoulders, arms straight.','Tuck your pelvis under and brace your abs before you move at all.','Roll forward only as far as you can go without your low back arching.','Pull the wheel back by squeezing your abs, not by yanking with your arms.'],miss:'Rolling out too far and letting the hips sag. Shorten the range until you can hold the brace the entire rep.'},
 woodchop:{n:'Cable Woodchop',t:'3 × 12–15 / side',s:3,lo:12,hi:15,g:'Core',eq:['cable'],cue:'Rotation and anti-rotation. Arms stay long.',how:['Set the pulley high, stand side-on and grab the handle with both hands.','Feet planted a bit wider than shoulders, arms nearly straight.','Pull the handle down and across your body toward the opposite hip, rotating through the torso.','Return slowly, letting the cable rotate you back without moving your feet.'],miss:'Pulling with the arms. The arms stay long and the rotation comes from your midsection and hips.'},
-plank:{n:'Weighted Plank',t:'3 × 30–60 s',s:3,lo:30,hi:60,g:'Core',eq:['none'],cue:'Log seconds in the reps column.',how:['Set up on your forearms with elbows under your shoulders, body in one straight line.','Squeeze your glutes and tuck your pelvis so the low back flattens.','Push the floor away with your forearms so your upper back rounds slightly.','Hold, breathing normally. Add a plate on your back once you pass 60 seconds.'],miss:'Letting the hips drift up into a pike, which makes it easy. If your low back sags, the set is over.'}
+plank:{n:'Weighted Plank',t:'3 × 30–60 s',s:3,lo:30,hi:60,g:'Core',eq:['none'],cue:'Log seconds in the reps column.',how:['Set up on your forearms with elbows under your shoulders, body in one straight line.','Squeeze your glutes and tuck your pelvis so the low back flattens.','Push the floor away with your forearms so your upper back rounds slightly.','Hold, breathing normally. Add a plate on your back once you pass 60 seconds.'],miss:'Letting the hips drift up into a pike, which makes it easy. If your low back sags, the set is over.'},
+
+/* --- Cardio. Added for the Wednesday/Sunday cardio days; the 49 lifting
+ * entries above are the original port and are unchanged.
+ * `cols` relabels the three input columns — the stored shape is identical, so
+ * history, charts, swaps and search all work without a special case. */
+treadwalk:{n:'Incline Treadmill Walk',t:'1 × 30–45 min',s:1,lo:30,hi:45,g:'Cardio',eq:['treadmill'],cols:['Incline','Mins','RPE'],cue:'Zone 2. You should be able to hold a conversation, but not comfortably.',how:['Set the incline to 8–12% and the speed to about 3.0–3.5 mph.','Walk without holding the handrails — gripping them takes a third of the work away.','Aim for an effort you could sustain for an hour: breathing hard, still able to talk.','Log the incline, the minutes and an RPE out of 10.'],miss:'Hanging onto the rails and cranking the incline. Drop the incline until you can walk hands-free, then build back up.'},
+treadintervals:{n:'Treadmill Intervals',t:'6 × 1 min hard',s:6,lo:1,hi:2,g:'Cardio',eq:['treadmill'],cols:['Speed','Mins','RPE'],cue:'Hard minute, easy two. Log one row per hard interval.',how:['Warm up walking for five minutes.','Run or fast-walk hard for one minute at an effort you could not hold for three.','Drop to an easy walk for two minutes and let your breathing come back.','Repeat. Log the speed and the minutes of each hard interval.'],miss:'Making the easy portion too hard. If you are not recovered before the next interval, the hard ones stop being hard.'},
+treadrun:{n:'Steady Treadmill Run',t:'1 × 20–30 min',s:1,lo:20,hi:30,g:'Cardio',eq:['treadmill'],cols:['Speed','Mins','RPE'],cue:'One steady effort. Keep it easy enough that your legs recover for the next lifting day.',how:['Set a flat or 1% incline and a pace you can hold for the whole run.','Settle into a rhythm rather than chasing a time.','Keep your effort well short of a race pace — this sits between lifting days.','Log the speed, the minutes and an RPE.'],miss:'Running hard the day before legs. Save the effort for the lifts; cardio here is a supplement, not the main event.'},
+outdoorwalk:{n:'Outdoor Walk',t:'1 × 30–60 min',s:1,lo:30,hi:60,g:'Cardio',eq:['none'],cols:['—','Mins','RPE'],cue:'No gym needed. Counts toward your step target as well.',how:['Walk at a pace brisk enough to warm you up within five minutes.','Pick a route with some hills if you can — they do what the treadmill incline does.','Keep your phone in a pocket so the steps register.','Log the minutes and an RPE.'],miss:'Strolling. If your breathing never changes, it is not doing much beyond the step count.'}
 };
 
-/* Exercises whose "reps" column is really seconds. */
+/* Exercises whose "reps" column is really seconds rather than repetitions. */
 export const TIME_BASED = new Set(['plank']);
+
+/* Column headers for the three logging fields. Anything without its own `cols`
+ * falls back to the weight unit / Reps / RIR. */
+export function columnsFor(id, weightUnitLabel) {
+  const e = EXERCISES[id];
+  if (e && e.cols) return e.cols.slice();
+  if (TIME_BASED.has(id)) return ['\u2014', 'Secs', 'RIR'];
+  return [weightUnitLabel || 'lb', 'Reps', 'RIR'];
+}
+
+/* True when the first column is not a weight, so it must not render as "BW". */
+export function hasCustomColumns(id) {
+  const e = EXERCISES[id];
+  return !!(e && e.cols) || TIME_BASED.has(id);
+}
+
+export function isCardio(id) {
+  const e = EXERCISES[id];
+  return !!e && e.g === 'Cardio';
+}
 
 /* Heavy compounds get a longer default rest than isolation work.
  * Only a default — every exercise's rest is editable in Settings. */
 const LONG_REST = new Set(['dbflat','dbincline','floorpress','pullup','chinup','pulldown','cablerow','csrow','dbohp','standohp','bss','splitsquat','goblet','stepup','lunge','rdl','slrdl','lyingcurl','hipthrust']);
 
 export function defaultRest(id) {
+  if (isCardio(id)) return 0;          /* resting between walks is not a thing */
   return LONG_REST.has(id) ? 150 : 90;
 }
 

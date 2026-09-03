@@ -4,7 +4,7 @@
 
 import * as db from './db.js';
 import { EXERCISES, defaultRest } from './data/exercises.js';
-import { SESSION_TYPES, DEFAULT_WEEK } from './data/templates.js';
+import { SESSION_TYPES, ALL_SESSION_TYPES, DEFAULT_WEEK, DEFAULT_OPTIONAL_DAYS, LEGACY_TYPE_MAP } from './data/templates.js';
 import { seedBlocks, activeBlock } from './blocks.js';
 import { NUTRITION_DEFAULTS } from './nutrition.js';
 import { today, num } from './format.js';
@@ -15,8 +15,9 @@ export const DEFAULT_SETTINGS = Object.assign({
   autoStartTimer: true,
   muted: false,
   week: Object.assign({}, DEFAULT_WEEK),
+  optionalDays: Object.assign({}, DEFAULT_OPTIONAL_DAYS),
   restOverrides: {},
-  defaultEquipment: { bench: 1, cable: 1, machine: 1, bar: 1 }
+  defaultEquipment: { bench: 1, cable: 1, machine: 1, bar: 1, treadmill: 1 }
 }, NUTRITION_DEFAULTS);
 
 const cache = {
@@ -65,6 +66,8 @@ export async function boot() {
     }
     await db.put('meta', { key: 'seeded', value: true, at: Date.now() });
   }
+
+  await migrateToSplitV2(settingRows);
   if (!cache.templateSets.some((t) => t.active)) {
     const first = cache.templateSets[0];
     if (first) { first.active = true; await db.put('templateSets', first); }
@@ -77,10 +80,55 @@ export async function boot() {
   notify();
 }
 
+const SPLIT_V2_ID = 'split-v2';
+
 function defaultTemplateSet() {
   const sessions = {};
   Object.entries(SESSION_TYPES).forEach(([k, v]) => { sessions[k] = v.ex.slice(); });
-  return { id: 'default', name: 'Upper / Lower', sessions, active: true, updatedAt: Date.now() };
+  return { id: SPLIT_V2_ID, name: 'Chest / Back / Legs', sessions, active: true, updatedAt: Date.now() };
+}
+
+/* Moves an install that was seeded with the upper/lower split onto the new one.
+ *
+ * Deliberately additive: the old template set stays in the database and stays
+ * selectable in Settings, so this is reversible in two taps and nothing that was
+ * already logged is touched. Sessions keep their original `type`; those resolve
+ * through ALL_SESSION_TYPES so old history still shows a real name. */
+async function migrateToSplitV2(settingRows) {
+  if (cache.meta.find((m) => m.key === 'splitVersion' && m.value >= 2)) return;
+
+  if (!cache.templateSets.some((t) => t.id === SPLIT_V2_ID)) {
+    for (const t of cache.templateSets) {
+      if (t.active) { t.active = false; await db.put('templateSets', t); }
+    }
+    const set = defaultTemplateSet();
+    await db.put('templateSets', set);
+    cache.templateSets.push(set);
+  }
+
+  /* A weekly schedule the user edited is stored; rewrite its old type ids so we
+   * keep the days they chose to train instead of resetting them. */
+  const storedWeek = (settingRows || []).find((r) => r.key === 'week');
+  if (storedWeek && storedWeek.value) {
+    const next = {};
+    let changed = false;
+    Object.entries(storedWeek.value).forEach(([day, type]) => {
+      if (type && LEGACY_TYPE_MAP[type]) { next[day] = LEGACY_TYPE_MAP[type]; changed = true; }
+      else next[day] = type;
+    });
+    if (changed) {
+      cache.settings.week = next;
+      await db.put('settings', { key: 'week', value: next });
+    }
+  }
+
+  if (!(settingRows || []).some((r) => r.key === 'optionalDays')) {
+    cache.settings.optionalDays = Object.assign({}, DEFAULT_OPTIONAL_DAYS);
+    await db.put('settings', { key: 'optionalDays', value: cache.settings.optionalDays });
+  }
+
+  await db.put('meta', { key: 'splitVersion', value: 2, at: Date.now() });
+  cache.meta = await db.getAll('meta');
 }
 
 /* ------------------------------------------------------------- exercises */
@@ -114,7 +162,7 @@ export function findSession(date, type) {
 export function templateFor(type) {
   const set = activeTemplateSet();
   return (set.sessions && set.sessions[type]) ? set.sessions[type].slice()
-       : (SESSION_TYPES[type] ? SESSION_TYPES[type].ex.slice() : []);
+       : (ALL_SESSION_TYPES[type] ? ALL_SESSION_TYPES[type].ex.slice() : []);
 }
 
 export function planFor(date, type) {
@@ -150,7 +198,7 @@ export function ensureSession(date, type) {
     id: db.uid('sess'),
     date,
     type,
-    label: SESSION_TYPES[type] ? SESSION_TYPES[type].full : 'Session',
+    label: ALL_SESSION_TYPES[type] ? ALL_SESSION_TYPES[type].full : 'Session',
     modified: false,
     startedAt: null,
     finishedAt: null,
@@ -395,6 +443,14 @@ export async function saveBlock(block) {
   const i = cache.blocks.findIndex((b) => b.id === block.id);
   if (i >= 0) cache.blocks[i] = block; else cache.blocks.push(block);
   await db.put('blocks', block);
+  notify();
+}
+
+export async function activateTemplateSet(id) {
+  for (const t of cache.templateSets) {
+    const want = t.id === id;
+    if (!!t.active !== want) { t.active = want; t.updatedAt = Date.now(); await db.put('templateSets', t); }
+  }
   notify();
 }
 

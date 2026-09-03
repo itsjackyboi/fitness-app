@@ -3,18 +3,43 @@
  * `templateSets` store and override these; this file is only ever the fallback. */
 
 export const SESSION_TYPES = {
+  chestTri:      { n: 'Chest',  full: 'Chest & Triceps',   sub: 'Press focus · side delts',            ex: ['dbflat', 'dbincline', 'cablefly', 'cablelat', 'pushdown', 'ohext'] },
+  backBi:        { n: 'Back',   full: 'Back & Biceps',     sub: 'Vertical and horizontal pull · rear delts', ex: ['pullup', 'pulldown', 'cablerow', 'facepull', 'inclinecurl', 'hammer'] },
+  legs:          { n: 'Legs',   full: 'Legs',              sub: 'Quads, hamstrings, glutes, calves',   ex: ['bss', 'rdl', 'legext', 'lyingcurl', 'calf', 'hlr'] },
+  shouldersArms: { n: 'Arms',   full: 'Shoulders & Arms',  sub: 'Delts, biceps, triceps, calves',      ex: ['dbohp', 'dblat', 'cablecurl', 'skull', 'kickback', 'seatedcalf'] },
+  cardio:        { n: 'Cardio', full: 'Cardio',            sub: 'Zone 2 · 30–45 min',                  ex: ['treadwalk'] },
+  extra:         { n: 'Extra',  full: 'Extra',             sub: 'Optional · 30 min · 2 RIR, no grinding', ex: ['goblet', 'hipthrust', 'seatedcurl', 'cablepress', 'strarm', 'cablecrunch'] }
+};
+
+export const SESSION_ORDER = ['chestTri', 'backBi', 'legs', 'shouldersArms', 'cardio', 'extra'];
+
+/* The previous upper/lower split. Kept ONLY so sessions logged under it, and
+ * backups exported from it, still resolve to a readable name. Never offered in
+ * the picker — SESSION_ORDER is the list of what you can start today. */
+export const LEGACY_SESSION_TYPES = {
   upperA: { n: 'Up A', full: 'Upper A', sub: 'Heavy · push emphasis', ex: ['pullup', 'dbflat', 'cablerow', 'dbohp', 'cablelat', 'pushdown', 'inclinecurl'] },
   lowerA: { n: 'Lo A', full: 'Lower A', sub: 'Squat pattern · quad emphasis', ex: ['bss', 'goblet', 'legext', 'seatedcurl', 'calf', 'hlr'] },
   upperB: { n: 'Up B', full: 'Upper B', sub: 'Hypertrophy · pull emphasis', ex: ['pulldown', 'dbincline', 'csrow', 'cablefly', 'facepull', 'hammer', 'ohext'] },
-  lowerB: { n: 'Lo B', full: 'Lower B', sub: 'Hinge pattern · hamstring emphasis', ex: ['rdl', 'lunge', 'lyingcurl', 'legext15', 'pullthrough', 'cablecrunch'] },
-  extra:  { n: 'Extra', full: 'Extra', sub: 'Optional · 30 min · 2 RIR, no grinding', ex: ['pullup', 'dbohp', 'cablerow', 'cablelat', 'hammer', 'calf'] }
+  lowerB: { n: 'Lo B', full: 'Lower B', sub: 'Hinge pattern · hamstring emphasis', ex: ['rdl', 'lunge', 'lyingcurl', 'legext15', 'pullthrough', 'cablecrunch'] }
 };
 
-export const SESSION_ORDER = ['upperA', 'lowerA', 'upperB', 'lowerB', 'extra'];
+/* Use this for looking up a label or lineup by type; use SESSION_TYPES when
+ * deciding what to offer. */
+export const ALL_SESSION_TYPES = Object.assign({}, LEGACY_SESSION_TYPES, SESSION_TYPES);
+
+/* Where an old session type lands in the new split, for migrating a saved
+ * weekly schedule without losing which days you train. */
+export const LEGACY_TYPE_MAP = {
+  upperA: 'chestTri', upperB: 'backBi', lowerA: 'legs', lowerB: 'shouldersArms', extra: 'extra'
+};
 
 /* Which session lands on which weekday. 0=Sun. Null = rest day.
  * Drives the Tier 1 "today's session not logged yet" banner. Editable in Settings. */
-export const DEFAULT_WEEK = { 0: null, 1: 'upperA', 2: 'lowerA', 3: null, 4: 'upperB', 5: 'lowerB', 6: 'extra' };
+export const DEFAULT_WEEK = { 0: 'cardio', 1: 'chestTri', 2: 'backBi', 3: 'cardio', 4: 'legs', 5: 'shouldersArms', 6: 'extra' };
+
+/* Days you are not expected to hit. The banner stays muted rather than nagging,
+ * and still turns green if you do log one. */
+export const DEFAULT_OPTIONAL_DAYS = { 0: true, 6: true };
 
 /* Coaching notes, generalised from the old fixed six-week table.
  * The old version keyed these to weeks 1-6 of one hardcoded cut. These key off

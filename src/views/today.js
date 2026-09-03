@@ -1,7 +1,7 @@
 import * as state from '../state.js';
 import { computeTargets, weightTrend, trendNote, bodyweightSeries } from '../nutrition.js';
 import { activeBlock, nextBlock, blockProgress, isDeloadWindow, phaseOf, BLOCK_TYPES } from '../blocks.js';
-import { PHASE_NOTES, SESSION_TYPES } from '../data/templates.js';
+import { PHASE_NOTES, ALL_SESSION_TYPES } from '../data/templates.js';
 import { today, fmtLong, fmtShort, dayOfWeek, esc, num, commas, daysBetween, toDisplayWeight, fromDisplayWeight, weightUnit } from '../format.js';
 
 /* Header strip: which block is running and how far in, without opening Plan. */
@@ -30,6 +30,11 @@ function scheduledType(date) {
   return week[dayOfWeek(date)] || null;
 }
 
+function isOptionalDay(date) {
+  const opt = state.get.settings().optionalDays || {};
+  return !!opt[dayOfWeek(date)];
+}
+
 /* Tier 1 reminder: derived entirely from local data, needs no setup at all. */
 function reminderBanner(date) {
   const type = scheduledType(date);
@@ -38,10 +43,15 @@ function reminderBanner(date) {
       '<div class="bt">Rest day</div><div class="bs">' + esc(fmtLong(date)) + '</div></div>' +
       '<button class="go" data-go-log>Log anyway</button></div>';
   }
-  const label = SESSION_TYPES[type] ? SESSION_TYPES[type].full : type;
+  const label = ALL_SESSION_TYPES[type] ? ALL_SESSION_TYPES[type].full : type;
   const prog = state.sessionProgress(date, type);
   const complete = state.sessionComplete(date, type);
-  let cls = 'todo', title = label + ' — not logged yet', sub = esc(fmtLong(date));
+  const optional = isOptionalDay(date);
+  /* An optional day is offered, not demanded — it stays muted until you log
+   * something, then goes green like any other. */
+  let cls = optional ? 'rest' : 'todo';
+  let title = optional ? label + ' — optional' : label + ' — not logged yet';
+  let sub = esc(fmtLong(date));
   if (complete) { cls = 'done'; title = label + ' — done'; sub = prog.done + ' sets logged'; }
   else if (prog.any) { cls = 'doing'; title = label + ' — in progress'; sub = prog.done + ' of ' + prog.total + ' sets done'; }
   return '<div class="banner ' + cls + '"><span class="bdot"></span><div class="btxt">' +

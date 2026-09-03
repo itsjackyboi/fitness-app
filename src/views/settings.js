@@ -1,7 +1,7 @@
 import * as state from '../state.js';
 import * as db from '../db.js';
 import { ACTIVITY_LEVELS, NUTRITION_DEFAULTS, computeTargets } from '../nutrition.js';
-import { SESSION_TYPES, SESSION_ORDER } from '../data/templates.js';
+import { SESSION_TYPES, SESSION_ORDER, DEFAULT_OPTIONAL_DAYS } from '../data/templates.js';
 import { GROUPS, EQNAME } from '../data/exercises.js';
 import { today, esc, num, commas } from '../format.js';
 
@@ -54,11 +54,20 @@ export default function render(el, ui) {
     '</div>' +
 
     '<h2 class="sec">Training week</h2><div class="card pad">' +
-      DOW.map((d, i) => '<div class="field"><label>' + d + '</label><select data-day="' + i + '">' +
-        '<option value="">Rest</option>' +
-        SESSION_ORDER.map((k) => '<option value="' + k + '"' + ((s.week || {})[i] === k ? ' selected' : '') + '>' + esc(SESSION_TYPES[k].full) + '</option>').join('') +
-        '</select></div>').join('') +
-      '<p class="muted tiny" style="margin:0">This drives the reminder banner on Today. Nothing is enforced — you can log any session on any day.</p>' +
+      DOW.map((d, i) => {
+        const opt = (s.optionalDays || DEFAULT_OPTIONAL_DAYS)[i];
+        const type = (s.week || {})[i];
+        return '<div class="field"><label>' + d + '</label>' +
+          '<div style="display:flex;gap:8px;align-items:center">' +
+            '<select data-day="' + i + '" style="flex:1">' +
+              '<option value="">Rest</option>' +
+              SESSION_ORDER.map((k) => '<option value="' + k + '"' + (type === k ? ' selected' : '') + '>' + esc(SESSION_TYPES[k].full) + '</option>').join('') +
+            '</select>' +
+            '<button class="chipbtn' + (opt ? ' on' : '') + '" data-optional="' + i + '"' + (type ? '' : ' disabled style="opacity:.35"') + '>Optional</button>' +
+          '</div></div>';
+      }).join('') +
+      '<p class="muted tiny" style="margin:0">This drives the reminder banner on Today. Nothing is enforced — you can log any session on any day. ' +
+        'Days marked <b>Optional</b> sit quiet on Today instead of reading as missed.</p>' +
     '</div>' +
 
     '<h2 class="sec">Rest timer</h2><div class="card pad">' +
@@ -69,6 +78,15 @@ export default function render(el, ui) {
       '<div class="btnrow one"><button class="btn ghost" id="tTest">Test the sound</button></div>' +
       '<p class="muted tiny" style="margin:8px 0 0">The screen is kept awake while the timer runs, so it will not lock between sets. ' +
         'iPhones have no vibration for web apps, so the cue is sound plus the large countdown.</p>' +
+    '</div>' +
+
+    '<h2 class="sec">Session template</h2><div class="card pad">' +
+      state.get.templateSets().map((t) => '<div class="row-between" style="margin-bottom:8px">' +
+        '<span>' + esc(t.name) + (t.active ? ' <span class="muted tiny">in use</span>' : '') + '</span>' +
+        (t.active ? '<span class="muted tiny">active</span>' : '<button class="act" data-useset="' + esc(t.id) + '">Use this</button>') +
+      '</div>').join('') +
+      '<p class="muted tiny" style="margin:6px 0 0">Switching swaps the default lineup behind every session type. ' +
+        'Nothing you have already logged changes — past sessions keep the exercises they were logged with.</p>' +
     '</div>' +
 
     '<h2 class="sec">Your exercises</h2><div class="card pad">' +
@@ -159,6 +177,12 @@ function wire(el, ui, s) {
     week[sel.dataset.day] = sel.value || null;
     state.setSetting('week', week);
   });
+  el.querySelectorAll('[data-optional]').forEach((b) => b.onclick = () => {
+    const days = Object.assign({}, state.get.settings().optionalDays || DEFAULT_OPTIONAL_DAYS);
+    const i = b.dataset.optional;
+    days[i] = !days[i];
+    state.setSetting('optionalDays', days);
+  });
 
   el.querySelector('#tAuto').onclick = () => state.setSetting('autoStartTimer', !state.get.settings().autoStartTimer);
   el.querySelector('#tMute').onclick = async () => {
@@ -199,6 +223,11 @@ function wire(el, ui, s) {
     if (!confirm('Remove this exercise from your library? Sessions that used it keep their logged sets.')) return;
     await state.deleteCustomExercise(b.dataset.delex);
     ui.toast('Removed');
+  });
+
+  el.querySelectorAll('[data-useset]').forEach((b) => b.onclick = async () => {
+    await state.activateTemplateSet(b.dataset.useset);
+    ui.toast('Template switched');
   });
 
   el.querySelector('#checkBtn').onclick = async () => {

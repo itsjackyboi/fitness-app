@@ -3,12 +3,24 @@ import * as backup from '../backup.js';
 import * as db from '../db.js';
 import { lineChart, attachChart, seriesFromSessions, rollingSeries } from '../charts.js';
 import { bodyweightSeries } from '../nutrition.js';
-import { GROUPS } from '../data/exercises.js';
+import { GROUPS, isCardio } from '../data/exercises.js';
 import { today, fmtShort, esc, num, commas, toDisplayWeight, weightUnit } from '../format.js';
 
 let exSel = null;
 let metric = 'e1rm';
 let restoreMsg = '';
+
+/* Total minutes logged per cardio session. */
+function cardioMinutes(sessions, exerciseId) {
+  const out = [];
+  sessions.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((s) => {
+    const ex = (s.exercises || []).find((e) => e.exerciseId === exerciseId);
+    if (!ex) return;
+    const mins = (ex.sets || []).reduce((t, x) => t + (x && num(x.reps) !== null ? num(x.reps) : 0), 0);
+    if (mins > 0) out.push({ date: s.date, value: mins });
+  });
+  return out;
+}
 
 function statsHTML() {
   const units = state.get.settings().units;
@@ -54,15 +66,26 @@ function liftHTML() {
       '<option value="' + esc(id) + '"' + (id === exSel ? ' selected' : '') + '>' + esc(lib[id].n) + '</option>').join('') + '</optgroup>';
   }).join('') + '</select>';
 
-  const seg = '<div class="seg" style="margin-top:8px">' +
-    [['e1rm', 'Est. 1RM'], ['top', 'Top set'], ['volume', 'Volume']].map(([k, l]) =>
-      '<button data-metric="' + k + '"' + (metric === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
+  /* Estimated 1RM and volume are meaningless for a walk, so cardio gets one
+   * honest measure: minutes. */
+  const cardio = isCardio(exSel);
+  const shown = cardio ? 'minutes' : metric;
+  const seg = cardio
+    ? '<div class="seg" style="margin-top:8px"><button class="on">Minutes</button></div>'
+    : '<div class="seg" style="margin-top:8px">' +
+      [['e1rm', 'Est. 1RM'], ['top', 'Top set'], ['volume', 'Volume']].map(([k, l]) =>
+        '<button data-metric="' + k + '"' + (metric === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
 
-  const pts = seriesFromSessions(state.get.sessions(), exSel, metric)
-    .map((p) => ({ date: p.date, value: metric === 'volume' ? p.value : toDisplayWeight(p.value, units) }));
+  const pts = cardio
+    ? cardioMinutes(state.get.sessions(), exSel)
+    : seriesFromSessions(state.get.sessions(), exSel, metric)
+        .map((p) => ({ date: p.date, value: metric === 'volume' ? p.value : toDisplayWeight(p.value, units) }));
 
   const chart = pts.length >= 2
-    ? '<div class="chartbox" style="margin-top:8px">' + lineChart({ points: pts, unit: metric === 'volume' ? '' : weightUnit(units), decimals: 1, id: 'lift' }) + '</div>'
+    ? '<div class="chartbox" style="margin-top:8px">' + lineChart({
+        points: pts,
+        unit: cardio ? 'min' : (metric === 'volume' ? '' : weightUnit(units)),
+        decimals: cardio ? 0 : 1, id: 'lift' }) + '</div>'
     : '';
 
   /* Table view alongside the chart — identity never rests on colour alone. */
@@ -78,19 +101,38 @@ function liftHTML() {
       if (xw === bw && (num(x.reps) || 0) > (num(b.reps) || 0)) return x;
       return b;
     }, valid[0]);
-    rows.push({ date: s.date, top, vol: valid.reduce((t, x) => t + (num(x.weight) || 0) * (num(x.reps) || 0), 0) });
+    rows.push({
+      date: s.date,
+      top,
+      vol: valid.reduce((t, x) => t + (num(x.weight) || 0) * (num(x.reps) || 0), 0),
+      mins: valid.reduce((t, x) => t + (num(x.reps) || 0), 0)
+    });
   });
   let best = -1;
-  rows.forEach((r) => { r._s = (num(r.top.weight) || 0) * 1000 + (num(r.top.reps) || 0); if (r._s > best) best = r._s; });
+  rows.forEach((r) => {
+    /* Best cardio session is the longest one; best lift is the heaviest set. */
+    r._s = cardio ? r.mins : (num(r.top.weight) || 0) * 1000 + (num(r.top.reps) || 0);
+    if (r._s > best) best = r._s;
+  });
 
   const table = rows.length
-    ? '<div class="scroll-x"><table class="hist"><thead><tr><th>Date</th><th>Top set</th><th>RIR</th><th>Volume</th></tr></thead><tbody>' +
-      rows.map((r) => '<tr><td>' + fmtShort(r.date) + '</td>' +
-        '<td class="' + (r._s === best ? 'pr' : '') + '">' + (num(r.top.weight) ? esc(toDisplayWeight(r.top.weight, units)) : 'BW') +
-        ' × ' + esc(r.top.reps) + (r._s === best ? ' &#9733;' : '') + '</td>' +
-        '<td>' + (r.top.rir != null ? esc(r.top.rir) : '—') + '</td>' +
-        '<td>' + (r.vol ? commas(Math.round(r.vol)) : '—') + '</td></tr>').join('') +
-      '</tbody></table></div><p class="muted tiny" style="margin:7px 0 0">&#9733; = your best set so far. Volume is weight × reps across all sets.</p>'
+    ? '<div class="scroll-x"><table class="hist"><thead><tr><th>Date</th><th>' + (cardio ? 'Best' : 'Top set') + '</th><th>' + (cardio ? 'RPE' : 'RIR') + '</th><th>' + (cardio ? 'Minutes' : 'Volume') + '</th></tr></thead><tbody>' +
+      rows.map((r) => {
+        /* For cardio the first column is incline or speed, not a load, so it is
+         * shown raw and the last column totals minutes rather than volume. */
+        const topCell = cardio
+          ? (num(r.top.weight) !== null ? esc(r.top.weight) + ' × ' : '') + esc(r.top.reps) + ' min'
+          : (num(r.top.weight) ? esc(toDisplayWeight(r.top.weight, units)) : 'BW') + ' × ' + esc(r.top.reps);
+        const lastCell = cardio
+          ? commas(r.mins) + ' min'
+          : (r.vol ? commas(Math.round(r.vol)) : '—');
+        return '<tr><td>' + fmtShort(r.date) + '</td>' +
+          '<td class="' + (r._s === best ? 'pr' : '') + '">' + topCell + (r._s === best ? ' &#9733;' : '') + '</td>' +
+          '<td>' + (r.top.rir != null ? esc(r.top.rir) : '—') + '</td>' +
+          '<td>' + lastCell + '</td></tr>';
+      }).join('') +
+      '</tbody></table></div><p class="muted tiny" style="margin:7px 0 0">' +
+      (cardio ? '&#9733; = your longest session so far.' : '&#9733; = your best set so far. Volume is weight × reps across all sets.') + '</p>'
     : '<p class="muted" style="margin:8px 0 0">No sets logged for this lift yet.</p>';
 
   return select + seg + chart + table;

@@ -86,6 +86,43 @@ week. It won't nag, and it never changes anything on its own.
 
 ---
 
+## The split
+
+| Day | Session |
+|---|---|
+| Mon | **Chest & Triceps** — flat and incline press, fly, side delts, two triceps |
+| Tue | **Back & Biceps** — pull-up, pulldown, row, face pull, two biceps |
+| Wed | **Cardio** — incline treadmill walk, zone 2, 30–45 min |
+| Thu | **Legs** — split squat, RDL, leg extension, leg curl, calves, core |
+| Fri | **Shoulders & Arms** — overhead press, laterals, curls, triceps, calves |
+| Sat | **Extra** *(optional)* — goblet squat, hip thrust, leg curl, press, pulldown, core |
+| Sun | **Cardio** *(optional)* — easy walk |
+
+Shoulders and calves are spread across days rather than given a slot of their own: side
+delts on chest day, rear delts on back day, press and laterals on Friday; calves on Thursday
+and again Friday.
+
+Days marked optional sit quiet on the Today screen instead of reading as missed. Which
+session lands on which day, and which days are optional, are both editable in
+**Settings → Training week**.
+
+**Worth knowing:** this trains chest, back and legs once a week each, where the old
+upper/lower split hit them twice. Frequency matters in a deficit. Friday gives delts and arms
+a real second dose, and the optional Saturday leans posterior-chain and quad, so training
+five days covers most of the gap. If your lifts start sliding mid-cut, making Saturday a
+second legs day is the fix.
+
+### Changing or reverting the split
+
+**Settings → Session template** lists every saved lineup. The previous *Upper / Lower* split
+is still there — tap *Use this* and everything reverts, instantly, with no data loss. Nothing
+already logged changes either way: past sessions keep the exercises they were logged with.
+
+Per-day changes (a swap because a machine was busy) never touch your template. *Save as my
+default* is what promotes a change permanently.
+
+---
+
 ## Training blocks
 
 The calendar in **Plan** is the thing that replaced the fixed program. A block is a type
@@ -147,13 +184,16 @@ CSV export is there too, for a spreadsheet.
 
 ## The rest of it
 
-- **49 exercises** with how-to steps, cues and the common mistake for each, searchable.
+- **53 exercises** with how-to steps, cues and the common mistake for each, searchable.
 - Per-session swap / add / remove / reorder, filtered by what equipment you mark unavailable
   that day. Reset to your template, or promote a swap to your new default.
 - Last session's numbers as placeholders, with ▲ / = / ▼ the moment you beat, match or fall
   short of them.
 - Rest timer with a **screen wake lock** so your phone doesn't lock between sets, and a
-  sound when it ends. No vibration — iOS doesn't give web apps that.
+  sound when it ends. No vibration — iOS doesn't give web apps that. Cardio entries skip the
+  timer entirely.
+- Cardio logs **incline / minutes / RPE** instead of weight / reps / RIR, and charts total
+  minutes rather than an estimated 1RM.
 - Best-set and volume tracking per lift, with charts.
 - Bodyweight and steps with a 7-day average and a step floor.
 - lb/kg toggle (stored in pounds always, so switching never rewrites history), dark mode,
@@ -171,11 +211,11 @@ python3 -m http.server 8000
 # → http://localhost:8000/fitness-app/
 
 npm install                 # dev only, for the test harness
-npm run verify              # 35 end-to-end checks in a real browser
+npm run verify              # 64 end-to-end checks in a real browser
 npm run icons               # regenerate the PNG icons
 ```
 
-`npm run verify` drives Chromium against a subpath URL and checks persistence across reload
+`npm run verify` runs 64 checks driving Chromium against a subpath URL and checks persistence across reload
 and browser restart, offline boot, the tolerant and legacy import paths, the write-failure
 indicator, manifest/scope/icon resolution, and that a block can be added through the UI.
 
